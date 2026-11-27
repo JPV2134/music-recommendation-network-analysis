@@ -80,3 +80,124 @@ def test_random_exploration():
         pi = stationary_distribution(P)
 
         assert np.allclose(history[-1], pi)
+
+
+from networks import (
+    SONGS,
+    BASELINE_EDGES,
+    build_transition_matrix,
+    get_scenario,
+    genre_distribution
+)
+
+
+def test_expanded_matrix():
+
+    P = build_transition_matrix(
+        list(SONGS),
+        BASELINE_EDGES
+    )
+
+    assert P.shape == (8, 8)
+    assert np.all(P >= 0)
+    assert np.allclose(P.sum(axis=0), 1)
+
+
+def test_expanded_stationary_distribution():
+
+    P = build_transition_matrix(
+        list(SONGS),
+        BASELINE_EDGES
+    )
+
+    pi = stationary_distribution(P)
+
+    expected = np.array([
+        3, 3, 2, 2, 4, 3, 3, 2
+    ]) / 22
+
+    assert np.allclose(pi, expected)
+    assert np.allclose(P @ pi, pi)
+    assert np.isclose(pi.sum(), 1)
+
+
+def test_expanded_convergence():
+
+    P = build_transition_matrix(
+        list(SONGS),
+        BASELINE_EDGES
+    )
+
+    pi = stationary_distribution(P)
+
+    for start in range(8):
+
+        history = probability_history(
+            P,
+            start,
+            200
+        )
+
+        assert np.allclose(history[-1], pi)
+
+
+def test_added_recommendation():
+
+    edges = get_scenario(
+        "Added Cross-Genre Link"
+    )
+
+    P = build_transition_matrix(
+        list(SONGS),
+        edges
+    )
+
+    assert ("C", "F") in edges
+    assert np.isclose(P[5, 2], 0.5)
+    assert np.allclose(P.sum(axis=0), 1)
+
+
+def test_genre_probabilities():
+
+    P = build_transition_matrix(
+        list(SONGS),
+        BASELINE_EDGES
+    )
+
+    pi = stationary_distribution(P)
+
+    totals = genre_distribution(pi)
+
+    assert np.isclose(sum(totals.values()), 1)
+    assert len(totals) == 4
+
+
+def test_no_outgoing_recommendations():
+
+    P = build_transition_matrix(
+        ["A", "B"],
+        [("A", "B")]
+    )
+
+    assert np.isclose(P[1, 1], 1)
+    assert np.allclose(P.sum(axis=0), 1)
+
+
+def test_expanded_random_exploration():
+
+    P = build_transition_matrix(
+        list(SONGS),
+        BASELINE_EDGES
+    )
+
+    P = random_exploration(P, 1)
+
+    assert np.allclose(
+        P,
+        np.ones((8, 8)) / 8
+    )
+
+    assert np.allclose(
+        stationary_distribution(P),
+        np.ones(8) / 8
+    )
