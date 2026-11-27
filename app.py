@@ -1,3 +1,5 @@
+from research import render_research
+
 import streamlit as st
 import numpy as np
 import pandas as pd
@@ -260,13 +262,14 @@ col4.metric("Random Exploration", f"{alpha:.0%}")
 
 # Application tabs
 
-tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
+tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
     "Network",
     "Probability Evolution",
     "Rankings",
     "Linear Algebra",
     "Verification",
-    "Monte Carlo Simulation"
+    "Monte Carlo Simulation",
+    "Research Findings"
 ])
 
 
@@ -952,3 +955,8 @@ with tab6:
         file_name="average_exposure.csv",
         mime="text/csv"
     )
+
+# TAB 7: Research findings
+
+with tab7:
+    render_research()

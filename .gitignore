@@ -226,3 +226,6 @@ __marimo__/
 __pycache__/
 .pytest_cache/
 .DS_Store
+
+.venv-backup/
+MusicRank-results.zip
