@@ -198,3 +198,11 @@ AI tools assisted with mathematical explanations, Python implementation, testing
 ---
 
 Developed as part of the Fall 2026 Linear Algebra and Probability group project at Columbia University.
+
+## Live Interactive Application
+
+[Launch MusicRank](https://musicrank-columbia.streamlit.app/)
+
+Explore recommendation networks, modify transition
+probabilities, run simulations, and examine the
+complete research findings directly in your browser.
