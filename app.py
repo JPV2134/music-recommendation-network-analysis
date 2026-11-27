@@ -4,6 +4,12 @@ import pandas as pd
 import networkx as nx
 import plotly.express as px
 
+from simulation import (
+    simulate_walks,
+    simulation_error,
+    expected_visit_distribution
+)
+
 from markov import (
     probability_history,
     stationary_distribution,
@@ -254,12 +260,13 @@ col4.metric("Random Exploration", f"{alpha:.0%}")
 
 # Application tabs
 
-tab1, tab2, tab3, tab4, tab5 = st.tabs([
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
     "Network",
     "Probability Evolution",
     "Rankings",
     "Linear Algebra",
-    "Verification"
+    "Verification",
+    "Monte Carlo Simulation"
 ])
 
 
@@ -728,3 +735,220 @@ st.divider()
 st.caption(
     "MusicRank | Columbia University | Linear Algebra and Probability"
 )
+
+# TAB 6: Monte Carlo simulation
+
+with tab6:
+
+    st.header("Monte Carlo Simulation")
+
+    st.write(
+        "Compare theoretical probabilities obtained "
+        "through matrix multiplication with the "
+        "observed behavior of simulated listeners."
+    )
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+
+        trials = st.select_slider(
+            "Number of Simulated Listeners",
+            options=[
+                100,
+                1000,
+                5000,
+                10000,
+                50000,
+                100000
+            ],
+            value=10000
+        )
+
+    with col2:
+
+        seed = st.number_input(
+            "Random Seed",
+            min_value=0,
+            value=42,
+            step=1
+        )
+
+    st.caption(
+        f"Starting song: {starting_song} | "
+        f"Transitions: {steps} | "
+        f"Exploration: {alpha:.0%}"
+    )
+
+    @st.cache_data
+    def run_simulation(P, start, steps, trials, seed):
+
+        return simulate_walks(
+            P,
+            start,
+            steps,
+            trials,
+            seed
+        )
+
+    result = run_simulation(
+        P,
+        start,
+        steps,
+        trials,
+        int(seed)
+    )
+
+    empirical = result["final_distribution"]
+
+    theoretical = history[-1]
+
+    error = simulation_error(
+        theoretical,
+        empirical
+    )
+
+    max_error = np.max(
+        np.abs(theoretical - empirical)
+    )
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric(
+        "Simulated Listeners",
+        f"{trials:,}"
+    )
+
+    col2.metric(
+        "Euclidean Error",
+        f"{error:.6f}"
+    )
+
+    col3.metric(
+        "Maximum Song Error",
+        f"{max_error * 100:.3f} pp"
+    )
+
+    st.latex(r"E=\|\hat{x}_t-x_t\|_2")
+
+    comparison_df = pd.DataFrame({
+        "Song": nodes,
+        "Theoretical": theoretical,
+        "Simulated": empirical
+    })
+
+    comparison_df["Absolute Error"] = np.abs(
+        theoretical - empirical
+    )
+
+    fig = px.bar(
+        comparison_df,
+        x="Song",
+        y=["Theoretical", "Simulated"],
+        barmode="group",
+        title="Theoretical vs. Simulated Final Distribution"
+    )
+
+    fig.update_yaxes(tickformat=".0%")
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+    st.dataframe(
+        comparison_df.round(6),
+        hide_index=True
+    )
+
+    st.divider()
+
+    st.subheader("Average Listening Exposure")
+
+    st.write(
+        "This comparison measures the average "
+        "frequency of visiting each song across "
+        "the entire listening sequence, including "
+        "the starting song."
+    )
+
+    theoretical_visits = expected_visit_distribution(
+        history
+    )
+
+    empirical_visits = result["visit_distribution"]
+
+    visits_df = pd.DataFrame({
+        "Song": nodes,
+        "Theoretical Average": theoretical_visits,
+        "Simulated Average": empirical_visits
+    })
+
+    if pi is not None:
+
+        visits_df["Stationary Distribution"] = pi
+
+    fig = px.bar(
+        visits_df,
+        x="Song",
+        y=[
+            column for column in visits_df.columns
+            if column != "Song"
+        ],
+        barmode="group",
+        title="Average Exposure vs. Stationary Distribution"
+    )
+
+    fig.update_yaxes(tickformat=".0%")
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+    st.divider()
+
+    st.subheader("Simulation Error Over Time")
+
+    errors = np.linalg.norm(
+        history - result["history"],
+        axis=1
+    )
+
+    error_df = pd.DataFrame({
+        "Transition": range(steps + 1),
+        "Euclidean Error": errors
+    })
+
+    fig = px.line(
+        error_df,
+        x="Transition",
+        y="Euclidean Error",
+        title="Distance Between Theory and Simulation"
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+    st.info(
+        "As the number of independent listeners "
+        "increases, simulated frequencies generally "
+        "become closer to theoretical probabilities. "
+        "Individual experiments may still fluctuate."
+    )
+
+    st.download_button(
+        "Download Simulation Results",
+        comparison_df.to_csv(index=False),
+        file_name="simulation_results.csv",
+        mime="text/csv"
+    )
+
+    st.download_button(
+        "Download Average Exposure Results",
+        visits_df.to_csv(index=False),
+        file_name="average_exposure.csv",
+        mime="text/csv"
+    )
