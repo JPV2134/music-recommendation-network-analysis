@@ -1,0 +1,17 @@
+Scenario,Genre,Probability
+Baseline,Pop,0.2727272727272728
+Baseline,Hip-Hop,0.18181818181818182
+Baseline,Latin,0.3181818181818182
+Baseline,EDM,0.22727272727272724
+Added Cross-Genre Link,Pop,0.32727272727272705
+Added Cross-Genre Link,Hip-Hop,0.10909090909090914
+Added Cross-Genre Link,Latin,0.3999999999999999
+Added Cross-Genre Link,EDM,0.163636363636364
+Removed Cross-Genre Link,Pop,0.4210526315789471
+Removed Cross-Genre Link,Hip-Hop,-1.4150596067738893e-15
+Removed Cross-Genre Link,Latin,0.3684210526315787
+Removed Cross-Genre Link,EDM,0.21052631578947645
+Popularity Bias,Pop,0.2784653465346536
+Popularity Bias,Hip-Hop,0.05569306930693112
+Popularity Bias,Latin,0.6051980198019804
+Popularity Bias,EDM,0.060643564356435975

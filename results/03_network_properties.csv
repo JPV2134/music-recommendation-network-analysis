@@ -1,0 +1,5 @@
+Scenario,Links,Strongly Connected,Aperiodic,Nullity,Ranking Distance,Stationary Residual
+Baseline,14,True,True,1,0.0,1.233484761181068e-16
+Added Cross-Genre Link,15,True,True,1,0.10123207932418193,1.925464916051557e-16
+Removed Cross-Genre Link,13,False,Not assessed,1,0.17534432729003585,1.4341660724051469e-15
+Popularity Bias,18,True,True,1,0.26139480152669553,3.5056868738695203e-16

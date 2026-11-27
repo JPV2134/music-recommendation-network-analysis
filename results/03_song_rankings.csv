@@ -1,0 +1,33 @@
+Scenario,Song,Name,Genre,Probability,Change (pp)
+Baseline,A,Midnight City Lights,Pop,0.13636363636363638,0.0
+Baseline,B,Golden Hour,Pop,0.13636363636363644,0.0
+Baseline,C,Urban Echoes,Hip-Hop,0.09090909090909093,0.0
+Baseline,D,City Rhythm,Hip-Hop,0.09090909090909091,0.0
+Baseline,E,Noche Latina,Latin,0.18181818181818185,0.0
+Baseline,F,Bajo las Estrellas,Latin,0.13636363636363633,0.0
+Baseline,G,After Hours,EDM,0.13636363636363635,0.0
+Baseline,H,Neon Horizon,EDM,0.0909090909090909,0.0
+Added Cross-Genre Link,A,Midnight City Lights,Pop,0.16363636363636355,2.727272727272717
+Added Cross-Genre Link,B,Golden Hour,Pop,0.16363636363636347,2.727272727272703
+Added Cross-Genre Link,C,Urban Echoes,Hip-Hop,0.07272727272727271,-1.8181818181818215
+Added Cross-Genre Link,D,City Rhythm,Hip-Hop,0.03636363636363643,-5.454545454545448
+Added Cross-Genre Link,E,Noche Latina,Latin,0.21818181818181812,3.6363636363636265
+Added Cross-Genre Link,F,Bajo las Estrellas,Latin,0.18181818181818177,4.545454545454544
+Added Cross-Genre Link,G,After Hours,EDM,0.10909090909090925,-2.72727272727271
+Added Cross-Genre Link,H,Neon Horizon,EDM,0.05454545454545475,-3.6363636363636145
+Removed Cross-Genre Link,A,Midnight City Lights,Pop,0.21052631578947342,7.416267942583704
+Removed Cross-Genre Link,B,Golden Hour,Pop,0.21052631578947367,7.4162679425837235
+Removed Cross-Genre Link,C,Urban Echoes,Hip-Hop,-6.95386739055107e-16,-9.090909090909163
+Removed Cross-Genre Link,D,City Rhythm,Hip-Hop,-7.196728677187823e-16,-9.090909090909163
+Removed Cross-Genre Link,E,Noche Latina,Latin,0.21052631578947353,2.8708133971291683
+Removed Cross-Genre Link,F,Bajo las Estrellas,Latin,0.15789473684210517,2.1531100478468845
+Removed Cross-Genre Link,G,After Hours,EDM,0.15789473684210686,2.153110047847051
+Removed Cross-Genre Link,H,Neon Horizon,EDM,0.05263157894736959,-3.8277511961721307
+Popularity Bias,A,Midnight City Lights,Pop,0.18564356435643564,4.927992799279926
+Popularity Bias,B,Golden Hour,Pop,0.09282178217821796,-4.354185418541848
+Popularity Bias,C,Urban Echoes,Hip-Hop,0.03712871287128737,-5.378037803780355
+Popularity Bias,D,City Rhythm,Hip-Hop,0.018564356435643744,-7.234473447344716
+Popularity Bias,E,Noche Latina,Latin,0.30940594059405946,12.75877587758776
+Popularity Bias,F,Bajo las Estrellas,Latin,0.2957920792079209,15.942844284428457
+Popularity Bias,G,After Hours,EDM,0.04084158415841596,-9.552205220522039
+Popularity Bias,H,Neon Horizon,EDM,0.01980198019802001,-7.110711071107088
