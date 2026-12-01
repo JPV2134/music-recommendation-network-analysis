@@ -1,3 +1,22 @@
+import subprocess
+import sys
+from pathlib import Path
+
+from streamlit.runtime.scriptrunner import get_script_run_ctx
+
+
+if __name__ == "__main__" and get_script_run_ctx(suppress_warning=True) is None:
+    app_path = Path(__file__).resolve()
+    command = [
+        sys.executable, "-m", "streamlit", "run", str(app_path),
+        "--server.headless=false", *sys.argv[1:]
+    ]
+    try:
+        raise SystemExit(subprocess.call(command, cwd=app_path.parent))
+    except KeyboardInterrupt:
+        raise SystemExit(130) from None
+
+
 from research import render_research
 
 import streamlit as st
@@ -57,18 +76,43 @@ st.divider()
 st.sidebar.header("Experiment Settings")
 
 network_type = st.sidebar.selectbox(
-    "Network Size",
+    "Network",
     [
         "Original Three-Song Network",
-        "Expanded Eight-Song Network"
+        "Expanded Eight-Song Network",
+        "Custom Network"
     ],
     index=1
 )
+is_custom = network_type == "Custom Network"
 
 
 # Network selection
 
-if network_type == "Original Three-Song Network":
+if is_custom:
+    max_songs = 30
+    song_count = st.sidebar.number_input(
+        "Number of Songs",
+        min_value=1,
+        max_value=max_songs,
+        value=12,
+        step=1,
+        key="custom_song_count",
+        help="Reducing this number removes links involving the removed songs."
+    )
+
+    def add_custom_song():
+        st.session_state.custom_song_count = min(st.session_state.custom_song_count + 1, max_songs)
+
+    st.sidebar.button("Add song", on_click=add_custom_song, disabled=song_count == max_songs)
+    song_info = {
+        f"S{i}": {"name": f"Song {i}", "genre": "Unspecified"}
+        for i in range(1, song_count + 1)
+    }
+    scenario = None
+    edges = []
+
+elif network_type == "Original Three-Song Network":
 
     song_info = {
         "A": {"name": "Song A", "genre": "Pop"},
@@ -116,6 +160,10 @@ nodes = list(song_info.keys())
 
 n = len(nodes)
 
+if is_custom:
+    for key in ("custom_song_to_edit", "custom_starting_song"):
+        selected = st.session_state.get(key)
+        st.session_state[key] = selected if selected in song_info else nodes[0]
 
 # Custom recommendation links
 
@@ -123,40 +171,55 @@ st.sidebar.divider()
 
 st.sidebar.subheader("Customize Recommendations")
 
-customize = st.sidebar.checkbox(
+customize = is_custom or st.sidebar.checkbox(
     "Edit recommendation links"
 )
 
 if customize:
-
+    all_edits = st.session_state.setdefault("recommendation_edits", {})
+    network_key = (network_type, scenario)
+    edits = {
+        source: [target for target in targets if target in song_info]
+        for source, targets in all_edits.get(network_key, {}).items()
+        if source in song_info
+    }
     selected_source = st.sidebar.selectbox(
         "Song to edit",
-        nodes
+        nodes,
+        key="custom_song_to_edit" if is_custom else None
     )
 
-    current_targets = [
-        target
-        for source, target in edges
-        if source == selected_source
-    ]
+    current_targets = edits.get(selected_source, [
+        target for source, target in edges if source == selected_source
+    ])
 
-    new_targets = st.sidebar.multiselect(
+    edits[selected_source] = st.sidebar.multiselect(
         "Recommended songs",
         nodes,
         default=current_targets,
-        key=f"{network_type}-{scenario}-{selected_source}"
+        key=f"recommendations-{network_type}-{scenario}-{n}-{selected_source}"
     )
+    all_edits[network_key] = edits
 
     edges = [
         (source, target)
         for source, target in edges
-        if source != selected_source
+        if source not in edits
     ]
 
-    edges.extend([
-        (selected_source, target)
-        for target in new_targets
-    ])
+    edges.extend(
+        (source, target)
+        for source, targets in edits.items()
+        for target in targets
+    )
+
+if is_custom:
+    saved_baselines = st.session_state.setdefault("custom_baselines", {})
+    if st.sidebar.button("Save links for comparison"):
+        saved_baselines[n] = edges.copy()
+    baseline_edges = saved_baselines.get(n)
+    if baseline_edges is not None:
+        st.sidebar.caption(f"Comparison network has {len(baseline_edges)} saved links.")
 
 
 # Experiment parameters
@@ -166,17 +229,37 @@ st.sidebar.divider()
 starting_song = st.sidebar.selectbox(
     "Starting Song",
     nodes,
+    key="custom_starting_song" if is_custom else None,
     format_func=lambda node: (
         f"{node} - {song_info[node]['name']}"
     )
 )
 
-steps = st.sidebar.slider(
-    "Number of Transitions",
-    min_value=1,
-    max_value=200,
-    value=50
-)
+if is_custom:
+    steps = st.sidebar.number_input(
+        "Number of Transitions", min_value=1, max_value=500, value=50, step=1
+    )
+    step_key = "custom_inspected_step"
+    st.session_state[step_key] = min(st.session_state.get(step_key, 0), steps)
+    inspected_step = st.sidebar.slider("Inspect Step", 0, steps, key=step_key)
+    previous, following = st.sidebar.columns(2)
+    previous.button(
+        "Previous step",
+        disabled=inspected_step == 0,
+        on_click=st.session_state.update,
+        args=({step_key: inspected_step - 1},)
+    )
+    following.button(
+        "Next step",
+        disabled=inspected_step == steps,
+        on_click=st.session_state.update,
+        args=({step_key: inspected_step + 1},)
+    )
+else:
+    steps = st.sidebar.slider(
+        "Number of Transitions", min_value=1, max_value=200, value=50
+    )
+    inspected_step = steps
 
 alpha = st.sidebar.slider(
     "Random Exploration Probability",
@@ -198,16 +281,6 @@ P = build_transition_matrix(nodes, edges)
 
 P = random_exploration(P, alpha)
 
-baseline_P = build_transition_matrix(
-    nodes,
-    baseline_edges
-)
-
-baseline_P = random_exploration(
-    baseline_P,
-    alpha
-)
-
 start = nodes.index(starting_song)
 
 history = probability_history(
@@ -223,7 +296,14 @@ try:
 except ValueError:
     pi = None
 
-baseline_pi = stationary_distribution(baseline_P)
+baseline_history = None
+baseline_pi = None
+if baseline_edges is not None:
+    baseline_P = random_exploration(build_transition_matrix(nodes, baseline_edges), alpha)
+    if is_custom:
+        baseline_history = probability_history(baseline_P, start, steps)
+    else:
+        baseline_pi = stationary_distribution(baseline_P)
 
 
 # Network properties
@@ -265,7 +345,7 @@ col4.metric("Random Exploration", f"{alpha:.0%}")
 tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
     "Network",
     "Probability Evolution",
-    "Rankings",
+    "Long-Run Analysis" if is_custom else "Rankings",
     "Linear Algebra",
     "Verification",
     "Monte Carlo Simulation",
@@ -297,7 +377,7 @@ with tab1:
             nodes,
             displayed_edges,
             song_info,
-            history[-1]
+            history[inspected_step]
         )
 
         st.plotly_chart(
@@ -306,22 +386,29 @@ with tab1:
         )
 
         st.caption(
-            "Arrows represent recommendation links, not "
-            "additional random-exploration transitions. "
-            "Node size represents current listening probability."
+            f"Node size shows the listening probability at step {inspected_step}. "
+            "Arrows show recommendations and repeat plays, excluding random exploration."
         )
 
     with info_col:
 
-        st.subheader("Song Information")
+        if is_custom:
+            st.subheader(f"Probabilities at Step {inspected_step}")
+            st.dataframe(
+                {"Song": nodes, "Probability": history[inspected_step]},
+                hide_index=True,
+                column_config={"Probability": st.column_config.NumberColumn(format="percent")}
+            )
+        else:
+            st.subheader("Song Information")
 
-        for node in nodes:
+            for node in nodes:
 
-            name = song_info[node]["name"]
-            genre = song_info[node]["genre"]
+                name = song_info[node]["name"]
+                genre = song_info[node]["genre"]
 
-            st.write(f"**{node} — {name}**")
-            st.caption(genre)
+                st.write(f"**{node} — {name}**")
+                st.caption(genre)
 
     st.subheader("Recommendation Connections")
 
@@ -331,6 +418,13 @@ with tab1:
     )
 
     st.dataframe(edge_df)
+    if is_custom:
+        st.download_button(
+            "Download Recommendation Links",
+            edge_df.to_csv(index=False),
+            file_name="recommendation_links.csv",
+            mime="text/csv"
+        )
 
     if strongly_connected:
 
@@ -374,6 +468,8 @@ with tab2:
         tickformat=".0%",
         range=[0, 1.05]
     )
+    if is_custom:
+        fig.add_vline(x=inspected_step, line_dash="dot")
 
     st.plotly_chart(
         fig,
@@ -381,7 +477,7 @@ with tab2:
     )
 
     st.subheader(
-        f"Distribution After {steps} Transitions"
+        f"Distribution at Step {inspected_step}"
     )
 
     current_df = pd.DataFrame({
@@ -394,17 +490,34 @@ with tab2:
             song_info[node]["genre"]
             for node in nodes
         ],
-        "Probability": history[-1]
+        "Probability": history[inspected_step]
     })
 
-    fig = px.bar(
-        current_df,
-        x="Song",
-        y="Probability",
-        color="Genre",
-        color_discrete_map=GENRE_COLORS,
-        hover_data=["Name"]
-    )
+    if baseline_history is not None:
+        current_df["Saved Network"] = baseline_history[inspected_step]
+        fig = px.bar(
+            current_df.rename(columns={"Probability": "Current Network"}),
+            x="Song",
+            y=["Saved Network", "Current Network"],
+            barmode="group",
+            labels={"value": "Probability", "variable": "Network"}
+        )
+        current_df["Change (pp)"] = (
+            (current_df["Probability"] - current_df["Saved Network"]) * 100
+        )
+        st.dataframe(
+            current_df[["Song", "Saved Network", "Probability", "Change (pp)"]].round(5),
+            hide_index=True
+        )
+    else:
+        fig = px.bar(
+            current_df,
+            x="Song",
+            y="Probability",
+            color=None if is_custom else "Genre",
+            color_discrete_map=GENRE_COLORS,
+            hover_data=["Name"]
+        )
 
     fig.update_yaxes(tickformat=".0%")
 
@@ -425,11 +538,92 @@ with tab2:
 
 with tab3:
 
-    st.header("Long-Run Song Rankings")
+    st.header("Long-Run Analysis" if is_custom else "Long-Run Song Rankings")
 
-    st.latex(r"P\pi=\pi")
+    if not is_custom:
+        st.latex(r"P\pi=\pi")
 
-    if pi is None:
+    if is_custom:
+        reachable = nx.descendants(G, starting_song) | {starting_song}
+        condensation = nx.condensation(G.subgraph(reachable))
+        periodic_classes = [
+            members
+            for component, members in condensation.nodes(data="members")
+            if condensation.out_degree(component) == 0
+            and not nx.is_aperiodic(G.subgraph(members))
+        ]
+        if not periodic_classes:
+            st.success(f"Step probabilities converge from {starting_song}.")
+        elif any(starting_song in members for members in periodic_classes):
+            st.warning(f"Step probabilities keep oscillating from {starting_song}.")
+        else:
+            st.info(
+                f"A periodic group of songs is reachable from {starting_song}. "
+                "Step probabilities can oscillate, depending on how listeners enter that group."
+            )
+
+        reachable_indices = [i for i, node in enumerate(nodes) if node in reachable]
+        if pi is None:
+            reachable_matrix = P[np.ix_(reachable_indices, reachable_indices)]
+            try:
+                reachable_pi = stationary_distribution(reachable_matrix)
+            except ValueError:
+                reachable_pi = None
+        else:
+            reachable_pi = pi[reachable_indices]
+
+        running_average = history.cumsum(axis=0) / np.arange(1, steps + 2)[:, None]
+        song = st.selectbox("Song to Track", nodes, index=start, key="custom_long_run_song")
+        song_index = nodes.index(song)
+        trend_df = pd.DataFrame({
+            "Transition": range(steps + 1),
+            "Probability at This Step": history[:, song_index],
+            "Average Exposure Through This Step": running_average[:, song_index]
+        })
+        if baseline_history is not None:
+            trend_df["Saved Network Step Probability"] = baseline_history[:, song_index]
+        st.caption(
+            "Step probability describes the song playing at that step. "
+            "Average exposure counts all plays from step 0 through that step."
+        )
+        fig = px.line(
+            trend_df,
+            x="Transition",
+            y=trend_df.columns.drop("Transition").tolist(),
+            labels={"value": "Probability", "variable": "Measure"}
+        )
+        fig.update_yaxes(tickformat=".0%", range=[0, 1.05])
+        st.plotly_chart(fig, use_container_width=True)
+
+        st.subheader("Song Exposure Rankings")
+        ranking_df = pd.DataFrame({
+            "Song": nodes,
+            "Probability at Final Step": history[-1],
+            "Average Exposure": running_average[-1]
+        })
+        if baseline_history is not None:
+            ranking_df["Saved Network Average"] = expected_visit_distribution(baseline_history)
+            ranking_df["Change in Average (pp)"] = (
+                (ranking_df["Average Exposure"] - ranking_df["Saved Network Average"]) * 100
+            )
+        if reachable_pi is not None:
+            stationary = np.zeros(n)
+            stationary[reachable_indices] = reachable_pi
+            ranking_df["Stationary Probability"] = stationary
+        else:
+            st.caption(
+                "A unique stationary distribution could not be determined for the reachable songs. "
+                "The table ranks songs by average exposure over the chosen number of steps."
+            )
+        ranking_df = ranking_df.sort_values("Average Exposure", ascending=False)
+        st.dataframe(ranking_df.round(6), hide_index=True)
+        st.download_button(
+            "Download Song Exposure Rankings",
+            ranking_df.to_csv(index=False),
+            file_name="song_exposure_rankings.csv",
+            mime="text/csv"
+        )
+    elif pi is None:
 
         st.warning(
             "This network has no unique stationary "
@@ -741,7 +935,9 @@ st.caption(
 
 # TAB 6: Monte Carlo simulation
 
-with tab6:
+def render_monte_carlo(P, nodes, start, history, pi, alpha, inspected_step, *, run_on_load):
+    steps = len(history) - 1
+    starting_song = nodes[start]
 
     st.header("Monte Carlo Simulation")
 
@@ -783,7 +979,15 @@ with tab6:
         f"Exploration: {alpha:.0%}"
     )
 
-    @st.cache_data
+    if not run_on_load:
+        settings = (P.tobytes(), start, steps, trials, seed)
+        if st.button("Run Monte Carlo Simulation"):
+            st.session_state["custom_simulation_settings"] = settings
+        if st.session_state.get("custom_simulation_settings") != settings:
+            st.caption("Run the simulation to generate sampled probabilities for this network.")
+            return
+
+    @st.cache_data(max_entries=32)
     def run_simulation(P, start, steps, trials, seed):
 
         return simulate_walks(
@@ -802,9 +1006,8 @@ with tab6:
         int(seed)
     )
 
-    empirical = result["final_distribution"]
-
-    theoretical = history[-1]
+    empirical = result["history"][inspected_step]
+    theoretical = history[inspected_step]
 
     error = simulation_error(
         theoretical,
@@ -849,7 +1052,7 @@ with tab6:
         x="Song",
         y=["Theoretical", "Simulated"],
         barmode="group",
-        title="Theoretical vs. Simulated Final Distribution"
+        title=f"Theoretical vs. Simulated Distribution at Step {inspected_step}"
     )
 
     fig.update_yaxes(tickformat=".0%")
@@ -954,6 +1157,21 @@ with tab6:
         visits_df.to_csv(index=False),
         file_name="average_exposure.csv",
         mime="text/csv"
+    )
+    if not run_on_load:
+        simulation_df = pd.DataFrame(result["history"], columns=nodes)
+        simulation_df.index.name = "Transition"
+        st.download_button(
+            "Download Simulated Probability History",
+            simulation_df.to_csv(),
+            file_name="simulated_probability_history.csv",
+            mime="text/csv"
+        )
+
+
+with tab6:
+    render_monte_carlo(
+        P, nodes, start, history, pi, alpha, inspected_step, run_on_load=not is_custom
     )
 
 # TAB 7: Research findings

@@ -15,6 +15,8 @@ def draw_network(nodes, edges, song_info, probabilities=None):
     positions = nx.circular_layout(G)
 
     fig = go.Figure()
+    loops = []
+    arrows = []
 
     for source, target in G.edges():
 
@@ -22,14 +24,14 @@ def draw_network(nodes, edges, song_info, probabilities=None):
         x1, y1 = positions[target]
 
         if source == target:
-            fig.add_shape(
+            loops.append(dict(
                 type="circle",
                 x0=x0 - 0.10,
                 y0=y0,
                 x1=x0 + 0.10,
                 y1=y0 + 0.20,
                 line=dict(color="#94A3B8")
-            )
+            ))
             continue
 
         dx = x1 - x0
@@ -48,7 +50,7 @@ def draw_network(nodes, edges, song_info, probabilities=None):
             y0 += ux * offset
             y1 += ux * offset
 
-        fig.add_annotation(
+        arrows.append(dict(
             x=x1 - ux * 0.10,
             y=y1 - uy * 0.10,
             ax=x0 + ux * 0.10,
@@ -62,7 +64,7 @@ def draw_network(nodes, edges, song_info, probabilities=None):
             arrowsize=1.3,
             arrowwidth=1.5,
             arrowcolor="#94A3B8"
-        )
+        ))
 
     node_x = []
     node_y = []
@@ -80,7 +82,7 @@ def draw_network(nodes, edges, song_info, probabilities=None):
         genre = song_info[node]["genre"]
         name = song_info[node]["name"]
 
-        colors.append(GENRE_COLORS[genre])
+        colors.append(GENRE_COLORS.get(genre, "#3B82F6"))
 
         if probabilities is not None:
             p = probabilities[i]
@@ -125,6 +127,8 @@ def draw_network(nodes, edges, song_info, probabilities=None):
     )
 
     fig.update_layout(
+        shapes=loops,
+        annotations=arrows,
         height=500,
         showlegend=False,
         margin=dict(l=20, r=20, t=20, b=20),

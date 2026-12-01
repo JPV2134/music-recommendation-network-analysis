@@ -27,9 +27,11 @@ The project investigates how network structure influences listening behavior thr
 ## Features
 
 - Three-song and eight-song recommendation networks
+- Custom networks with 1–30 songs and up to 500 transitions
 - Interactive directed network visualization
 - Custom recommendation links
 - Adjustable starting songs and transition counts
+- Step-by-step probability and simulation results for custom networks
 - Transition matrix construction
 - Stationary distributions and song rankings
 - Eigenvalue analysis
@@ -113,37 +115,63 @@ Comparison of theoretical probabilities with simulated listening sequences acros
 
 ## Installation
 
-Python 3.12 is the recommended environment.
+Install Git and Python before starting. Python 3.12 is recommended. On Linux, use a Bash terminal and make sure Python's `venv` module is available. On Windows, install Git for Windows, add Python to your PATH, and run all commands below in **Git Bash**.
 
-Clone the repository:
+### 1. Clone the Repository
+
+If you already cloned the repository, open your terminal in the project directory and skip to step 2.
 
 ```bash
 git clone https://github.com/JPV2134/music-recommendation-network-analysis.git
 cd music-recommendation-network-analysis
 ```
 
-Create and activate a virtual environment:
+Private repository access and GitHub authentication may be required.
+
+### 2. Create and Activate a Virtual Environment
+
+Follow the instructions for your operating system, then continue to step 3.
+
+#### Linux
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-Install dependencies:
+#### Windows (Git Bash)
+
+```bash
+python -m venv .venv
+source .venv/Scripts/activate
+```
+
+### 3. Install Dependencies (Both Platforms)
+
+With the virtual environment active, run:
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-Private repository access and GitHub authentication may be required.
-
 ## Run the Application
 
+From the project directory, keep the virtual environment active for the application, experiments, and tests on both platforms.
+
 ```bash
-python -m streamlit run app.py
+python app.py
 ```
 
-Open http://localhost:8501 in your browser.
+The app starts Streamlit and opens your default browser automatically. Press `Ctrl+C` in the terminal to stop it.
+
+### Explore a Custom Network
+
+1. Choose **Custom Network** under **Network**. Enter a **Number of Songs** or use **Add song** to add one song at a time.
+2. Pick a **Song to edit** and select its outgoing **Recommended songs**. Links from previously edited songs stay in place when you switch songs.
+3. Set the starting song and transition count. Use **Inspect Step**, **Previous step**, or **Next step** to see the probability distribution at a particular step.
+4. Open **Long-Run Analysis** to compare a song's probability at each step with its average exposure through that step. Run the experiment in **Monte Carlo Simulation** to compare sampled results with the matrix predictions.
+
+To see oscillation, set up two songs with links in both directions and leave random exploration at zero. Save the links for comparison, then add a link from the first song to itself. The original probabilities keep alternating, while the edited network converges. The network and result tabs provide CSV downloads.
 
 ## Reproduce the Research Experiments
 
